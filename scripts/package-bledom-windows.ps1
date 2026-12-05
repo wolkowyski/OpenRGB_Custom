@@ -41,7 +41,9 @@ Copy-Item LICENSE $package
 $zip = Join-Path $OutDir "OpenRGB-BLEDOM-Windows-x64.zip"
 Compress-Archive -Path $package -DestinationPath $zip
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-"$hash  $(Split-Path $zip -Leaf)" | Set-Content (Join-Path $OutDir "SHA256SUMS.txt") -Encoding ascii
+# LF line ending, so `sha256sum -c SHA256SUMS.txt` works on Linux and Git Bash too
+$sums = Join-Path (Resolve-Path $OutDir) "SHA256SUMS.txt"
+[System.IO.File]::WriteAllText($sums, "$hash  $(Split-Path $zip -Leaf)`n")
 
 Get-ChildItem $package -Recurse -File | Measure-Object -Property Length -Sum |
     ForEach-Object { "{0} files, {1:N1} MB unpacked" -f $_.Count, ($_.Sum / 1MB) }
