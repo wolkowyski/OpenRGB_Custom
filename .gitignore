@@ -122,3 +122,6 @@ compile_commands.json
 
 # Generated i18n files
 *.qm
+
+# BLEDOM package output (scripts/package-bledom-windows.ps1)
+dist/
