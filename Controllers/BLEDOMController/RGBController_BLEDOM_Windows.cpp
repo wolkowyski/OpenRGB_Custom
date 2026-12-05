@@ -26,126 +26,25 @@
 \*-------------------------------------------------------------------*/
 
 /*---------------------------------------------------------*\
-| Colors available to the firmware's single color effects,  |
-| in the order of their effect codes                        |
+| Color mapping lives in BLEDOMProtocol.h (unit tested),    |
+| these adapt it to OpenRGB's RGBColor                      |
 \*---------------------------------------------------------*/
-static const RGBColor bledom_preset_colors[BLEDOM_PRESET_COUNT] =
+static RGBColor PresetColor(unsigned char preset_idx)
 {
-    ToRGBColor(0xFF, 0x00, 0x00),       /* Red              */
-    ToRGBColor(0x00, 0xFF, 0x00),       /* Green            */
-    ToRGBColor(0x00, 0x00, 0xFF),       /* Blue             */
-    ToRGBColor(0xFF, 0xFF, 0x00),       /* Yellow           */
-    ToRGBColor(0x00, 0xFF, 0xFF),       /* Cyan             */
-    ToRGBColor(0xFF, 0x00, 0xFF),       /* Purple           */
-    ToRGBColor(0xFF, 0xFF, 0xFF),       /* White            */
-};
-
-/*---------------------------------------------------------*\
-| Find the preset closest to a color. Colors are normalized |
-| to their brightest channel first, so a dark red still     |
-| maps to red instead of white.                             |
-\*---------------------------------------------------------*/
-static unsigned char NearestPresetColor(RGBColor color)
-{
-    int red         = RGBGetRValue(color);
-    int grn         = RGBGetGValue(color);
-    int blu         = RGBGetBValue(color);
-    int max_channel = red;
-
-    if(grn > max_channel)
-    {
-        max_channel = grn;
-    }
-
-    if(blu > max_channel)
-    {
-        max_channel = blu;
-    }
-
-    if(max_channel == 0)
-    {
-        return(BLEDOM_PRESET_COUNT - 1);
-    }
-
-    red = (red * 255) / max_channel;
-    grn = (grn * 255) / max_channel;
-    blu = (blu * 255) / max_channel;
-
-    unsigned char   best_idx      = 0;
-    int             best_distance = -1;
-
-    for(unsigned char preset_idx = 0; preset_idx < BLEDOM_PRESET_COUNT; preset_idx++)
-    {
-        int diff_red = red - RGBGetRValue(bledom_preset_colors[preset_idx]);
-        int diff_grn = grn - RGBGetGValue(bledom_preset_colors[preset_idx]);
-        int diff_blu = blu - RGBGetBValue(bledom_preset_colors[preset_idx]);
-        int distance = (diff_red * diff_red) + (diff_grn * diff_grn) + (diff_blu * diff_blu);
-
-        if(best_distance < 0 || distance < best_distance)
-        {
-            best_distance = distance;
-            best_idx      = preset_idx;
-        }
-    }
-
-    return(best_idx);
+    return(ToRGBColor(bledom_preset_rgb[preset_idx][0], bledom_preset_rgb[preset_idx][1], bledom_preset_rgb[preset_idx][2]));
 }
 
-/*---------------------------------------------------------*\
-| The two color cross fades only exist for pairs of red,    |
-| green and blue. Each color snaps to its strongest channel |
-| (0 = red, 1 = green, 2 = blue).                           |
-\*---------------------------------------------------------*/
-static int NearestPrimaryColor(RGBColor color)
+static unsigned char NearestPresetColor(RGBColor color)
 {
-    int red = RGBGetRValue(color);
-    int grn = RGBGetGValue(color);
-    int blu = RGBGetBValue(color);
-
-    if(red >= grn && red >= blu)
-    {
-        return(0);
-    }
-
-    if(grn >= blu)
-    {
-        return(1);
-    }
-
-    return(2);
+    return(BLEDOMNearestPreset(RGBGetRValue(color), RGBGetGValue(color), RGBGetBValue(color)));
 }
 
 static unsigned char CrossFadeEffect(RGBColor first_color, RGBColor second_color)
 {
-    int first   = NearestPrimaryColor(first_color);
-    int second  = NearestPrimaryColor(second_color);
+    int first   = BLEDOMNearestPrimary(RGBGetRValue(first_color), RGBGetGValue(first_color), RGBGetBValue(first_color));
+    int second  = BLEDOMNearestPrimary(RGBGetRValue(second_color), RGBGetGValue(second_color), RGBGetBValue(second_color));
 
-    /*-----------------------------------------------------*\
-    | Both colors on the same primary: fade to the next one |
-    \*-----------------------------------------------------*/
-    if(first == second)
-    {
-        second = (first + 1) % 3;
-    }
-
-    if(first > second)
-    {
-        int temp = first;
-        first    = second;
-        second   = temp;
-    }
-
-    if(first == 0 && second == 1)
-    {
-        return(BLEDOM_EFFECT_CROSS_FADE_RG);
-    }
-
-    if(first == 0)
-    {
-        return(BLEDOM_EFFECT_CROSS_FADE_RB);
-    }
-
-    return(BLEDOM_EFFECT_CROSS_FADE_GB);
+    return(BLEDOMCrossFadeEffect(first, second));
 }
 
 RGBController_BLEDOM::RGBController_BLEDOM(BLEDOMController* controller_ptr)
@@ -184,7 +83,7 @@ RGBController_BLEDOM::RGBController_BLEDOM(BLEDOMController* controller_ptr)
     Breathing.colors_min        = 1;
     Breathing.colors_max        = 1;
     Breathing.colors.resize(1);
-    Breathing.colors[0]         = bledom_preset_colors[0];
+    Breathing.colors[0]         = PresetColor(0);
     Breathing.speed_min         = BLEDOM_SPEED_MIN;
     Breathing.speed_max         = BLEDOM_SPEED_MAX;
     Breathing.speed             = BLEDOM_SPEED_DEFAULT;
@@ -201,7 +100,7 @@ RGBController_BLEDOM::RGBController_BLEDOM(BLEDOMController* controller_ptr)
     Flashing.colors_min         = 1;
     Flashing.colors_max         = 1;
     Flashing.colors.resize(1);
-    Flashing.colors[0]          = bledom_preset_colors[6];
+    Flashing.colors[0]          = PresetColor(6);
     Flashing.speed_min          = BLEDOM_SPEED_MIN;
     Flashing.speed_max          = BLEDOM_SPEED_MAX;
     Flashing.speed              = BLEDOM_SPEED_DEFAULT;
@@ -244,8 +143,8 @@ RGBController_BLEDOM::RGBController_BLEDOM(BLEDOMController* controller_ptr)
     CrossFade.colors_min        = 2;
     CrossFade.colors_max        = 2;
     CrossFade.colors.resize(2);
-    CrossFade.colors[0]         = bledom_preset_colors[0];
-    CrossFade.colors[1]         = bledom_preset_colors[1];
+    CrossFade.colors[0]         = PresetColor(0);
+    CrossFade.colors[1]         = PresetColor(1);
     CrossFade.speed_min         = BLEDOM_SPEED_MIN;
     CrossFade.speed_max         = BLEDOM_SPEED_MAX;
     CrossFade.speed             = BLEDOM_SPEED_DEFAULT;

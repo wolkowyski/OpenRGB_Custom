@@ -60,54 +60,6 @@ struct BLEDOMWinRTState
     GattWriteOption             write_option    { GattWriteOption::WriteWithoutResponse };
 };
 
-/*---------------------------------------------------------*\
-| Frame builders                                            |
-\*---------------------------------------------------------*/
-static void BuildFrame(unsigned char* frame, unsigned char b1, unsigned char b2, unsigned char b3, unsigned char b4, unsigned char b5, unsigned char b6, unsigned char b7)
-{
-    frame[0] = 0x7E;
-    frame[1] = b1;
-    frame[2] = b2;
-    frame[3] = b3;
-    frame[4] = b4;
-    frame[5] = b5;
-    frame[6] = b6;
-    frame[7] = b7;
-    frame[8] = 0xEF;
-}
-
-static void BuildColorFrame(unsigned char* frame, unsigned char* color)
-{
-    BuildFrame(frame, 0x07, 0x05, 0x03, color[0], color[1], color[2], 0x10);
-}
-
-static void BuildPowerFrame(unsigned char* frame, bool on)
-{
-    if(on)
-    {
-        BuildFrame(frame, 0x04, 0x04, 0xF0, 0x00, 0x01, 0xFF, 0x00);
-    }
-    else
-    {
-        BuildFrame(frame, 0x04, 0x04, 0x00, 0x00, 0x00, 0xFF, 0x00);
-    }
-}
-
-static void BuildBrightnessFrame(unsigned char* frame, unsigned char brightness)
-{
-    BuildFrame(frame, 0x04, 0x01, brightness, 0xFF, 0xFF, 0xFF, 0x00);
-}
-
-static void BuildSpeedFrame(unsigned char* frame, unsigned char speed)
-{
-    BuildFrame(frame, 0x04, 0x02, speed, 0xFF, 0xFF, 0xFF, 0x00);
-}
-
-static void BuildEffectFrame(unsigned char* frame, unsigned char effect)
-{
-    BuildFrame(frame, 0x05, 0x03, effect, 0x03, 0xFF, 0xFF, 0x00);
-}
-
 BLEDOMController::BLEDOMController(std::string dev_name, std::string mac)
 {
     name                    = dev_name;
@@ -228,7 +180,8 @@ void BLEDOMController::SetColor(unsigned char red, unsigned char grn, unsigned c
     {
         std::lock_guard<std::mutex> lock(pending_mutex);
 
-        /*-------------------------------------------------*\n        | Direct colors are dimmed by scaling, so keep the  |
+        /*-------------------------------------------------*\
+        | Direct colors are dimmed by scaling, so keep the  |
         | strip's own brightness at maximum                 |
         \*-------------------------------------------------*/
         RequestPowerOn();
@@ -294,23 +247,7 @@ void BLEDOMController::SetPower(bool on)
 
 bool BLEDOMController::ParseMAC(std::string mac, unsigned long long* out_address)
 {
-    unsigned int    bytes[6];
-    char            trailing;
-
-    if(sscanf(mac.c_str(), "%2x:%2x:%2x:%2x:%2x:%2x%c",
-              &bytes[0], &bytes[1], &bytes[2], &bytes[3], &bytes[4], &bytes[5], &trailing) != 6)
-    {
-        return(false);
-    }
-
-    *out_address = 0;
-
-    for(int byte_idx = 0; byte_idx < 6; byte_idx++)
-    {
-        *out_address = (*out_address << 8) | (bytes[byte_idx] & 0xFF);
-    }
-
-    return(true);
+    return(BLEDOMParseMAC(mac, out_address));
 }
 
 void BLEDOMController::WorkerThreadFunction()
@@ -386,7 +323,7 @@ void BLEDOMController::WorkerThreadFunction()
 
             if(power_pending)
             {
-                BuildPowerFrame(frames[frame_count], power_on);
+                BLEDOMBuildPowerFrame(frames[frame_count], power_on);
                 delays[frame_count] = BLEDOM_COMMAND_SETTLE_TIME;
                 frame_count++;
                 sent_power          = true;
@@ -395,7 +332,7 @@ void BLEDOMController::WorkerThreadFunction()
 
             if(power_on && effect_pending)
             {
-                BuildEffectFrame(frames[frame_count], (unsigned char)requested_effect);
+                BLEDOMBuildEffectFrame(frames[frame_count], (unsigned char)requested_effect);
                 delays[frame_count] = BLEDOM_COMMAND_SETTLE_TIME;
                 frame_count++;
                 sent_effect         = true;
@@ -403,7 +340,7 @@ void BLEDOMController::WorkerThreadFunction()
 
             if(power_on && speed_pending)
             {
-                BuildSpeedFrame(frames[frame_count], (unsigned char)requested_speed);
+                BLEDOMBuildSpeedFrame(frames[frame_count], (unsigned char)requested_speed);
                 delays[frame_count] = BLEDOM_COMMAND_SETTLE_TIME;
                 frame_count++;
                 sent_speed          = true;
@@ -412,7 +349,7 @@ void BLEDOMController::WorkerThreadFunction()
 
             if(power_on && brightness_pending)
             {
-                BuildBrightnessFrame(frames[frame_count], (unsigned char)requested_brightness);
+                BLEDOMBuildBrightnessFrame(frames[frame_count], (unsigned char)requested_brightness);
                 delays[frame_count] = BLEDOM_COMMAND_SETTLE_TIME;
                 frame_count++;
                 sent_brightness     = true;
@@ -422,7 +359,7 @@ void BLEDOMController::WorkerThreadFunction()
             if(power_on && color_pending)
             {
                 memcpy(color, pending_color, sizeof(color));
-                BuildColorFrame(frames[frame_count], color);
+                BLEDOMBuildColorFrame(frames[frame_count], color);
                 delays[frame_count] = BLEDOM_MIN_WRITE_INTERVAL;
                 frame_count++;
                 sent_color          = true;

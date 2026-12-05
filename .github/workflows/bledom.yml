@@ -1,0 +1,76 @@
+name: BLEDOM build
+
+on:
+  push:
+    branches: [main]
+    tags: ["bledom-v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  protocol-tests:
+    name: Protocol unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and run tests/bledom
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -I Controllers/BLEDOMController \
+            tests/bledom/test_bledom_protocol.cpp -o test_bledom
+          ./test_bledom
+
+  windows:
+    name: Windows x64 build
+    needs: protocol-tests
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"  # Qt LTS, same as upstream OpenRGB CI
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Install jom
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.qt.io/official_releases/jom/jom.zip -OutFile jom.zip
+          Expand-Archive jom.zip -DestinationPath "$env:RUNNER_TEMP\jom"
+          "$env:RUNNER_TEMP\jom" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Build
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSDIR=%%i"
+          call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          qmake OpenRGB.pro CONFIG-=debug_and_release CONFIG+=release || exit /b 1
+          jom || exit /b 1
+          cl /nologo /std:c++17 /EHsc /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I Controllers\BLEDOMController tests\bledom\test_bledom_protocol.cpp /Fe:test_bledom.exe /Fo:%RUNNER_TEMP%\ || exit /b 1
+          test_bledom.exe
+
+      - name: Package
+        shell: pwsh
+        run: scripts\package-bledom-windows.ps1 -Version "${{ github.ref_type == 'tag' && github.ref_name || github.sha }}"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenRGB-BLEDOM-Windows-x64
+          path: dist/OpenRGB-BLEDOM
+          retention-days: 14
+
+      - name: Upload to the release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          files: |
+            dist/OpenRGB-BLEDOM-Windows-x64.zip
+            dist/SHA256SUMS.txt
+    permissions:
+      contents: write
