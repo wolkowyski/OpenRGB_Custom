@@ -1,37 +1,95 @@
+# OpenRGB + ELK-BLEDOM
+
+[![BLEDOM build](https://github.com/wolkowyski/OpenRGB_Custom/actions/workflows/bledom.yml/badge.svg)](https://github.com/wolkowyski/OpenRGB_Custom/actions/workflows/bledom.yml)
+[![Release](https://img.shields.io/github/v/release/wolkowyski/OpenRGB_Custom?label=release)](https://github.com/wolkowyski/OpenRGB_Custom/releases/latest)
+[![License: GPL v2](https://img.shields.io/badge/license-GPL--2.0-blue)](LICENSE)
+
 > [!NOTE]
-> **This is a fork of [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)** by Braian Wolkowyski that adds
-> support for **ELK-BLEDOM Bluetooth LE LED strips** (the generic strips sold as *Lambo Tech* and many other brands).
->
-> **[⬇ Download the Windows build](https://github.com/wolkowyski/OpenRGB_Custom/releases/latest)**: unzip it and run `OpenRGB.exe`, no install needed.
->
-> - Native Bluetooth LE driver on Windows through the WinRT GATT API, with no extra dependencies
-> - Strips are added by **name + MAC** in *Settings → Manually Added Devices*, and you can add as many as you want
-> - Modes: **Direct** (any color, for PC-driven effects), every built-in effect of the strip (**Breathing**, **Flashing**, **Jump**, **Cross Fade**) with speed control, and a real **Off**
-> - Background connection with automatic reconnect, plus rate-limited writes so PC effects don't flood the strip
-> - Tested on a real strip: color, brightness, power off/on, every built-in effect and the settings screen
->
-> | Mode | What it does | Options |
-> |---|---|---|
-> | Direct | Any color, updated live | Brightness |
-> | Breathing | Fades in and out | One of 7 colors, or cycling through them · Speed |
-> | Flashing | Strobe | One of 7 colors, or cycling through them · Speed |
-> | Jump (7 Colors) | Jumps between 7 colors | Speed |
-> | Jump (RGB) | Jumps between red, green and blue | Speed |
-> | Cross Fade (pick 2 colors) | Fades smoothly between two colors | *Mode-Specific*: pick Color 1 and Color 2 in the LED list (they snap to red, green or blue). *Random*: cycles through all three · Speed |
-> | Off | Powers the strip off | |
->
-> Built-in effects run on the strip itself. Their colors snap to the ones the firmware supports, and some firmwares (including the one tested) ignore the brightness slider while an effect runs. For anything else (smooth rainbows, music, syncing with other devices), use Direct with the [OpenRGB Effects Plugin](https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin).
->
-> Code: [`Controllers/BLEDOMController/`](Controllers/BLEDOMController/) (the protocol is documented in [`BLEDOMController_Windows.h`](Controllers/BLEDOMController/BLEDOMController_Windows.h)) · Settings UI: [`qt/ManualDevicesSettingsPage/BLEDOMSettingsEntry/`](qt/ManualDevicesSettingsPage/BLEDOMSettingsEntry/)
->
-> **Also fixed in this fork:** on EVGA RTX 30 (Ampere) cards, current OpenRGB resets the GPU's ARGB header to 1 LED every time it loads the saved zone configuration, so only the first LED of the fans plugged into the card lights up. Here the *Addressable Header* zone can be resized (1–60 LEDs) and starts from the count stored on the card. If yours is already stuck at 1 LED, open *Edit Device* on that zone, set the real LED count and press *Save To Device*. Code: [`RGBController_EVGAGPUv3.cpp`](Controllers/EVGAAmpereGPUController/RGBController_EVGAGPUv3.cpp)
->
-> **Setup:** find the strip's MAC (for example with *nRF Connect* on your phone), then go to *Settings → Manually Added Devices → Add → ELK-BLEDOM (Bluetooth LE)*, enter a name and the MAC, save and rescan. Close the phone app first, because the strip only accepts one connection.
->
-> **Build (Windows):** Qt 6 (MSVC 2022 64-bit) + Visual Studio Build Tools with the Windows 11 SDK, then
-> `qmake OpenRGB.pro CONFIG+=release` and `nmake release` from a *x64 Native Tools* prompt (or open `OpenRGB.pro` in Qt Creator).
->
-> The original OpenRGB README follows.
+> **This is a fork of [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)** by Braian Wolkowyski. It adds
+> support for **ELK-BLEDOM Bluetooth LE LED strips**, the generic strips sold as *Lambo Tech* and under many other brands.
+> It is not affiliated with the OpenRGB project. The original OpenRGB README follows [further down](#openrgb).
+
+**[⬇ Download the Windows build](https://github.com/wolkowyski/OpenRGB_Custom/releases/latest)**: unzip it and run `OpenRGB.exe`. No install is needed.
+
+![The BLEDOM strip in OpenRGB, with its built-in effects](Documentation/Images/BLEDOM_Screenshot.png)
+
+- A native Bluetooth LE driver on Windows that uses the WinRT GATT API and needs no extra dependencies.
+- Strips are added by **name + MAC** in *Settings → Manually Added Devices*. You can add as many as you want.
+- Modes: **Direct** (any color, for PC-driven effects), every built-in effect of the strip (**Breathing**, **Flashing**, **Jump**, **Cross Fade**) with speed control, and a real **Off**.
+- The strip connects in the background and reconnects automatically. Writes are rate-limited so PC effects don't flood the strip.
+- Tested on a real strip: color, brightness, power off and on, every built-in effect and the settings screen.
+
+| Mode | What it does | Options |
+|---|---|---|
+| Direct | Any color, updated live | Brightness |
+| Breathing | Fades in and out | One of 7 colors, or cycling through them · Speed |
+| Flashing | Strobe | One of 7 colors, or cycling through them · Speed |
+| Jump (7 Colors) | Jumps between 7 colors | Speed |
+| Jump (RGB) | Jumps between red, green and blue | Speed |
+| Cross Fade (pick 2 colors) | Fades smoothly between two colors | *Mode-Specific*: pick Color 1 and Color 2 in the LED list (they snap to red, green or blue). *Random*: cycles through all three · Speed |
+| Off | Powers the strip off | |
+
+Built-in effects run on the strip itself. Their colors snap to the ones the firmware supports, and some firmwares (including the one tested) ignore the brightness slider while an effect runs. For anything else, such as smooth rainbows, music or syncing with other devices, use Direct with the [OpenRGB Effects Plugin](https://gitlab.com/OpenRGBDevelopers/OpenRGBEffectsPlugin).
+
+## Setup
+
+1. Find the strip's MAC address, for example with *nRF Connect* on your phone.
+2. Close the strip's phone app. The strip only accepts one Bluetooth connection at a time.
+3. In OpenRGB, go to *Settings → Manually Added Devices → Add → ELK-BLEDOM (Bluetooth LE)*, enter a name and the MAC, then save and rescan.
+
+## How it works
+
+```mermaid
+flowchart LR
+    UI["OpenRGB GUI / CLI / SDK"] --> RC["RGBController_BLEDOM<br/>modes → effect codes"]
+    RC --> C["BLEDOMController<br/>keeps only the latest request"]
+    C -->|worker thread| W["WinRT GATT<br/>write without response"]
+    W -->|"9-byte frames on FFF3 / FFE9"| S(("ELK-BLEDOM strip"))
+    P["BLEDOMProtocol.h<br/>frames, MAC, color mapping"] -.-> RC
+    P -.-> C
+```
+
+- [`BLEDOMProtocol.h`](Controllers/BLEDOMController/BLEDOMProtocol.h) documents the protocol, which was captured from a real strip. It holds the pure parts: frame builders, MAC parsing, and how a color snaps to one of the firmware's presets.
+- [`BLEDOMController_Windows.cpp`](Controllers/BLEDOMController/BLEDOMController_Windows.cpp) handles the connection. Calls never block. A worker thread sends only the most recent state, in the order the strip needs it (power, effect, speed, brightness, color). It retries every 5 s if the strip is out of range or busy.
+- [`RGBController_BLEDOM_Windows.cpp`](Controllers/BLEDOMController/RGBController_BLEDOM_Windows.cpp) maps OpenRGB modes to the strip's effects. The settings page is in [`qt/ManualDevicesSettingsPage/BLEDOMSettingsEntry/`](qt/ManualDevicesSettingsPage/BLEDOMSettingsEntry/).
+
+## Also fixed in this fork
+
+- **EVGA RTX 30 (Ampere) cards:** current OpenRGB resets the GPU's ARGB header to 1 LED every time it loads the saved zone configuration, so only the first LED of the fans plugged into the card lights up. Here the *Addressable Header* zone can be resized (1–60 LEDs) and starts from the count stored on the card. If yours is already stuck at 1 LED, open *Edit Device* on that zone, set the real LED count and press *Save To Device*. The code is in [`RGBController_EVGAGPUv3.cpp`](Controllers/EVGAAmpereGPUController/RGBController_EVGAGPUv3.cpp).
+- **GUI freezes with slow devices:** with SMBus RAM such as Kingston Fury DDR5, every color change in the GUI waited for the device to finish writing (about 0.4 s). Changes are now handed to the device thread without waiting, so the window stays responsive. The code is in [`RGBController.cpp`](RGBController/RGBController.cpp).
+
+## Tests and CI
+
+- [`tests/bledom`](tests/bledom/test_bledom_protocol.cpp) holds unit tests for the protocol: every frame, MAC parsing, and the color-to-preset and cross-fade mapping. They need no Qt or Bluetooth.
+- [`.github/workflows/bledom.yml`](.github/workflows/bledom.yml) runs those tests and builds the full Windows x64 app on every push. Pushing a `bledom-v*` tag attaches the zip and its `SHA256SUMS.txt` to a draft release.
+
+## Build (Windows)
+
+You need Qt 6 (MSVC 2022 64-bit) and Visual Studio Build Tools with the Windows 11 SDK. From an *x64 Native Tools* prompt with Qt's `bin` folder in `PATH`:
+
+```bat
+qmake OpenRGB.pro CONFIG-=debug_and_release CONFIG+=release
+jom
+powershell -File scripts\package-bledom-windows.ps1
+```
+
+`nmake` works instead of `jom`, only slower. The script leaves the portable zip in `dist\`. To run only the protocol tests with any C++17 compiler:
+
+```sh
+g++ -std=c++17 -I Controllers/BLEDOMController tests/bledom/test_bledom_protocol.cpp -o test_bledom && ./test_bledom
+```
+
+## Limitations
+
+- **Windows only.** The driver uses WinRT, so there is no BLEDOM support in Linux or macOS builds. The rest of OpenRGB is unchanged there.
+- **One connection per strip.** While OpenRGB is connected, the phone app can't connect, and the other way around.
+- **No state read-back.** The strip doesn't report its color or mode, so OpenRGB shows what it last sent. Changes made from the strip's own remote or phone app aren't reflected.
+- **Tested on one strip.** The FFE9 write characteristic that some variants use is supported but untested. Some firmwares ignore brightness while an effect runs.
+- **Based on OpenRGB master from 19 Nov 2026.** Upstream changes after that date are not merged in yet.
+
+---
+
+<a id="openrgb"></a>
 
 ## ![OpenRGB](Documentation/Images/OpenRGB.png "OpenRGB Logo")
 
