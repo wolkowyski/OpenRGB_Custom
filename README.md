@@ -5,7 +5,7 @@
 [![License: GPL v2](https://img.shields.io/badge/license-GPL--2.0-blue)](LICENSE)
 
 > [!NOTE]
-> **This is a fork of [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB)** by Braian Wolkowyski. It adds
+> **Braian Wolkowyski's fork of [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB).** It adds
 > support for **ELK-BLEDOM Bluetooth LE LED strips**, the generic strips sold as *Lambo Tech* and under many other brands.
 > It is not affiliated with the OpenRGB project. The original OpenRGB README follows [further down](#openrgb).
 
